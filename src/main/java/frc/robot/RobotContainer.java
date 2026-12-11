@@ -1,0 +1,115 @@
+package frc.robot;
+
+import java.util.Map;
+
+import com.pathplanner.lib.auto.AutoBuilder;
+import com.pathplanner.lib.auto.NamedCommands;
+import com.pathplanner.lib.path.PathPlannerPath;
+
+import choreo.auto.AutoFactory;
+import edu.wpi.first.wpilibj.DriverStation;
+import edu.wpi.first.wpilibj.Joystick;
+import edu.wpi.first.wpilibj.smartdashboard.SendableChooser;
+import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
+import edu.wpi.first.wpilibj2.command.Command;
+import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.button.JoystickButton;
+import frc.robot.Constants.IOConstants;
+import frc.robot.commands.Auton.NoAuton;
+import frc.robot.commands.DriveCommands.SlowMode;
+import frc.robot.commands.DriveCommands.StopDriveTrain;
+import frc.robot.commands.DriveCommands.SwitchOrientation;
+import frc.robot.subsystems.DriveTrain;
+
+/**
+ * This class is where the bulk of the robot should be declared.  Since Command-based is a
+ * "declarative" paradigm, very little robot logic should actually be handled in the {@link Robot}
+ * periodic methods (other than the scheduler calls).  Instead, the structure of the robot
+ * (including subsystems, commands, and button mappings) should be declared here.
+ */
+public class RobotContainer {
+  /** JOYSTICKS */
+  private final Joystick m_driverStick = new Joystick(IOConstants.driverControllerID);
+  private final AutoFactory m_autoFactory;
+  
+  /** SUBSYSTEMS */
+  private final DriveTrain m_driveTrain;
+
+  /** Auton Chooser */
+  private final SendableChooser<Command> autonChooser = new SendableChooser<Command>();
+
+  /* COMMANDS */
+  // DriveTrain
+  //Main Commands
+    private final Command SwitchOrientation;
+
+
+  /** AUTONS */
+  private final NoAuton NoAuton = new NoAuton();
+  //Testing
+
+  /** The container for the robot. Contains subsystems, OI devices, and commands. */
+  public RobotContainer(DriveTrain driveTrain, AutoFactory factory) {
+    m_driveTrain = driveTrain;
+    m_autoFactory = factory;
+    SwitchOrientation = new SwitchOrientation(m_driveTrain);
+    SmartDashboard.putBoolean("UPDATE", false);
+    m_driveTrain.setDefaultCommand(m_driveTrain.TeleopDrive(() -> -m_driverStick.getRawAxis(IOConstants.xAxis), 
+                                                            () -> -m_driverStick.getRawAxis(IOConstants.yAxis),
+                                                            () -> -m_driverStick.getRawAxis(IOConstants.omegaAxis)));
+    // m_driveTrain.setDefaultCommand(tTESTDRIVECommand);
+
+    NamedCommands.registerCommand("Stop", new StopDriveTrain(m_driveTrain));
+    NamedCommands.registerCommand("Slow", new SlowMode(m_driveTrain));
+    configureButtonBindings();
+
+    configAutonChooser();
+    IOConstants.ConfigTab.add("Auton Chooser", autonChooser)
+                         .withWidget("ComboBox Chooser")
+                         .withProperties(Map.of("sort_options", true));
+  }
+
+  public void configAutonChooser() {
+    autonChooser.setDefaultOption("No Auton", NoAuton);
+  }
+
+  /**
+   * Use this method to define your button->command mappings. Buttons can be created by
+   * instantiating a {@link edu.wpi.first.wpilibj.GenericHID} or one of its subclasses ({@link
+   * edu.wpi.first.wpilibj.Joystick} or {@link XboxController}), and then calling passing it to a
+   * {@link JoystickButton}.
+   */
+  private void configureButtonBindings() {
+  // //   /* DRIVER */
+  // //   //Main Commands
+  //   new JoystickButton(m_driverStick, IOConstants.quickBrakeButtonID).whileTrue(QuickBrake);
+  //   new JoystickButton(m_driverStick, IOConstants.slowModeButtonID).whileTrue(SlowMode);
+  //   new JoystickButton(m_driverStick, IOConstants.lockPoseButtonID).whileTrue(LockPose);
+    new JoystickButton(m_driverStick, IOConstants.switchOrientationButtonID).onTrue(SwitchOrientation);
+    // new JoystickButton(m_driverStick, IOConstants.robotOrientButtonID).whileTrue(RobotOrient);
+  // //   //Testing
+  }
+
+  /**
+   * Use this to pass the autonomous command to the main {@link Robot} class.
+   *
+   * @return the command to run in autonomous
+   */
+  public Command getAutonomousCommand() {
+    //return TEST();
+    //return AutoBuilder.buildAuto("TEST");
+   // return NoAuton;
+    try{
+        PathPlannerPath path = PathPlannerPath.fromPathFile("TestFromOrigin");
+
+        return Commands.sequence(Commands.runOnce(() -> m_driveTrain.setCurrentPPTrajectory(path)), AutoBuilder.followPath(path));
+    } catch (Exception e) {
+        DriverStation.reportError("Big oops: " + e.getMessage(), e.getStackTrace());
+        return Commands.none();
+    }
+  }
+  
+  // public Command TEST() {
+  //   return Commands.sequence( Commands.runOnce(() -> SmartDashboard.putBoolean("UPDATE", true), m_driveTrain), m_autoFactory.trajectoryCmd("StragtTEST"));
+  // }
+}
